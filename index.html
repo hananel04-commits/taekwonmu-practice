@@ -11,13 +11,16 @@
   /* 맨 위에 고정되는 영상 칸 */
   #top{position:sticky;top:0;z-index:10;background:var(--bg);padding:6px 8px 8px;border-bottom:3px solid var(--line);box-shadow:0 4px 8px rgba(0,0,0,.08)}
   #wrap{max-width:720px;margin:0 auto}
-  #stage{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden;max-height:42vh;margin:0 auto}
+  #stage{position:relative;width:min(100%,calc(42vh*16/9));aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden;margin:0 auto}
   #mirrorbox{position:absolute;inset:0}
+  #camera{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0;will-change:transform}
   #mirrorbox.mirror{transform:scaleX(-1)}
-  #mirrorbox iframe,#mirrorbox #player{position:absolute;inset:0;width:100%;height:100%;border:0}
-  #stage:fullscreen{max-height:none;aspect-ratio:auto;border-radius:0;width:100vw;height:100vh}
+  #camera iframe,#camera #player{position:absolute;inset:0;width:100%;height:100%;border:0}
+  #stagewrap:fullscreen{display:flex;align-items:center;justify-content:center;background:#000}
+  #stagewrap:fullscreen #stage{width:min(100vw,calc(100vh*16/9));max-height:none;border-radius:0}
   #cover{position:absolute;inset:0;z-index:2;background:transparent}
   #badge{position:absolute;left:8px;top:8px;z-index:3;background:rgba(0,0,0,.65);color:#fff;border-radius:16px;padding:2px 10px;font-size:15px;display:none}
+  #badge2{position:absolute;right:8px;top:8px;z-index:3;background:rgba(232,89,12,.85);color:#fff;border-radius:16px;padding:2px 10px;font-size:15px;display:none}
   #now{margin:6px 2px 0;font-weight:700;font-size:17px;min-height:24px}
   #bar{width:100%;height:28px;margin:2px 0 0}
   #time{display:flex;justify-content:space-between;color:var(--gray);font-size:14px}
@@ -50,11 +53,11 @@
 </head>
 <body>
 <div id="top"><div id="wrap">
-  <div id="stage">
-    <div id="mirrorbox"><div id="player"></div></div>
+  <div id="stagewrap"><div id="stage">
+    <div id="mirrorbox"><div id="camera"><div id="player"></div></div></div>
     <div id="cover" title="누르면 멈추고 다시 누르면 시작해요"></div>
-    <div id="badge">거울 모드 켜짐</div>
-  </div>
+    <div id="badge">거울 모드 켜짐</div><div id="badge2">클로즈업</div>
+  </div></div>
   <div id="now">영상을 불러오고 있어요…</div>
   <input id="bar" type="range" min="0" max="1000" value="0" aria-label="영상 위치">
   <div id="time"><span id="cur">0:00</span><span id="dur">0:00</span></div>
@@ -69,6 +72,13 @@
     <button id="restartBtn">⏮ 처음부터</button>
     <button id="mirrorBtn" class="blue">🪞 거울 모드 끄기</button>
   </div>
+
+  <h2>👀 화면 보기</h2>
+  <div class="row" id="viewRow">
+    <button id="viewNormal" class="on">원본 화면</button>
+    <button id="viewClose" class="blue">🔍 클로즈업</button>
+  </div>
+  <p class="help" style="margin:6px 0">클로즈업은 <b>파란 바지 입은 친구</b>를 따라가며 크게 보여 줘요. <b>구간 6</b>(1:12~1:23)은 앞줄 가운데 하얀 마스크 친구를 크게 보여 줘요. 확대해서 보여 주기 때문에 화면이 조금 흐릴 수 있어요.</p>
 
   <h2>🐢 속도 고르기</h2>
   <div class="row speed" id="speedRow"></div>
@@ -98,7 +108,7 @@
 
   <p class="foot">영상 출처: Holy-Light 성광교회 유튜브 「성탄축하의 밤 | 유초등부 태권무 “천국은 마치”」. 이 페이지는 영상을 다시 올리지 않고 유튜브 영상을 그대로 불러와 보여 줘요.
   <a href="https://www.youtube.com/watch?v=cq9nY_cIvEE" target="_blank" rel="noopener">유튜브에서 직접 보기</a><br>
-  구간은 노래 흐름에 맞춰 나눴어요. 영상 앞에 광고가 나오면 광고가 끝날 때까지 기다려 주세요.</p>
+  구간은 노래 흐름에 맞춰 나눴어요. 클로즈업은 같은 유튜브 영상을 확대해 보여 주는 거예요. 영상 앞에 광고가 나오면 광고가 끝날 때까지 기다려 주세요.</p>
 </main>
 
 <script>
@@ -132,6 +142,45 @@ var SEGMENTS = [
 var SPEEDS = [0.25, 0.5, 0.75, 1];
 /* ============================================================ */
 
+/* ============================================================
+   클로즈업 카메라 (영상은 그대로 두고 화면만 확대해서 보여 줘요)
+   [시간(초), 가운데 x(0~1), 가운데 y(0~1), 확대 배율]
+   x, y는 영상 전체에서의 위치예요. 배율 1.6~2.4배.
+   파란 바지 친구를 따라가고, 구간 6(72.6~83.1초)은 앞줄 가운데 친구예요.
+   ============================================================ */
+var CAM_KF = [
+  [0,0.5,0.5,1.0],[35.8,0.5,0.5,1.0],[35.9,0.735,0.6,1.6],[38,0.735,0.6,1.6],[40.4,0.735,0.6,1.6],[41.0,0.663,0.541,2.4],
+  [42.0,0.659,0.541,2.4],[43.0,0.655,0.545,2.4],[44.0,0.66,0.551,2.4],[45.0,0.664,0.555,2.4],[46.0,0.668,0.553,2.4],[47.0,0.664,0.551,2.4],
+  [48.0,0.661,0.55,2.4],[49.0,0.66,0.549,2.4],[50.0,0.658,0.553,2.4],[51.0,0.656,0.557,2.4],[52.0,0.659,0.558,2.4],[53.0,0.668,0.557,2.4],
+  [54.0,0.673,0.558,2.4],[55.0,0.671,0.55,2.4],[56.0,0.665,0.541,2.4],[57.0,0.661,0.537,2.4],[58.0,0.66,0.544,2.4],[59.0,0.659,0.547,2.4],
+  [60.0,0.657,0.548,2.4],[61.0,0.656,0.548,2.4],[62.0,0.656,0.548,2.4],[63.0,0.656,0.549,2.4],[64.0,0.656,0.549,2.4],[65.0,0.656,0.549,2.4],
+  [66.0,0.656,0.549,2.4],[67.0,0.656,0.549,2.4],[68.0,0.656,0.549,2.4],[69.0,0.656,0.549,2.4],[70.0,0.656,0.549,2.4],[71.0,0.656,0.549,2.4],
+  [72.0,0.657,0.547,2.4],[72.6,0.6,0.57,2.3],[73.5,0.53,0.57,2.3],[74.5,0.5,0.57,2.3],[76,0.5,0.57,2.3],[78,0.5,0.57,2.3],
+  [80,0.51,0.57,2.3],[81,0.55,0.57,2.3],[82.4,0.58,0.57,2.3],[83.4,0.094,0.617,1.6],[83.9,0.099,0.611,1.6],[84.4,0.097,0.609,1.6],
+  [84.9,0.089,0.605,1.6],[85.4,0.085,0.601,1.6],[85.9,0.087,0.599,1.6],[86.4,0.083,0.598,1.6],[86.9,0.083,0.598,1.6],[87.4,0.087,0.6,1.6],
+  [87.9,0.084,0.593,1.6],[88.4,0.085,0.59,1.6],[88.9,0.083,0.591,1.6],[89.4,0.077,0.587,1.6],[89.9,0.071,0.58,1.6],[90.4,0.065,0.576,1.6],
+  [90.9,0.054,0.574,1.6],[91.4,0.045,0.569,1.6],[91.9,0.043,0.567,1.6],[92.4,0.043,0.566,1.6],[92.9,0.043,0.565,1.6],[93.4,0.044,0.565,1.6],
+  [93.9,0.045,0.563,1.6],[95.2,0.494,0.603,1.9],[96.2,0.496,0.611,1.9],[97.2,0.492,0.615,1.9],[98.2,0.481,0.614,1.9],[99.2,0.474,0.619,1.9],
+  [100.2,0.479,0.631,1.9],[101.2,0.49,0.639,1.9],[102.2,0.497,0.644,1.9],[103.2,0.506,0.649,1.9],[104.2,0.511,0.653,1.9],[105.2,0.52,0.655,1.9],
+  [106.2,0.524,0.656,1.9],[107.2,0.534,0.658,1.9],[108.2,0.544,0.658,1.9],[109.2,0.558,0.659,1.9],[110.2,0.555,0.652,1.9],[111.2,0.545,0.637,1.9],
+  [112.2,0.533,0.618,1.9],[113.2,0.521,0.608,1.9],[114.2,0.506,0.605,1.9],[115.2,0.493,0.607,1.9],[116.2,0.49,0.617,1.9],[117.2,0.491,0.628,1.9],
+  [118.2,0.495,0.635,1.9],[119.2,0.498,0.642,1.9],[120.5,0.488,0.683,1.6],[121.0,0.495,0.684,1.6],[121.5,0.498,0.684,1.6],[122.0,0.501,0.679,1.6],
+  [122.5,0.504,0.676,1.6],[123.0,0.494,0.671,1.6],[123.5,0.481,0.661,1.6],[124.0,0.469,0.65,1.6],[124.5,0.464,0.642,1.6],[125.0,0.46,0.626,1.6],
+  [125.5,0.463,0.616,1.6],[126.0,0.462,0.607,1.6],[126.5,0.46,0.599,1.6],[127.0,0.45,0.592,1.6],[127.5,0.429,0.594,1.6],[128.0,0.404,0.593,1.6],
+  [128.5,0.382,0.597,1.6],[129.0,0.361,0.601,1.6],[129.5,0.347,0.602,1.6],[130.0,0.34,0.599,1.6],[130.5,0.336,0.598,1.6],[131.0,0.335,0.595,1.6],
+  [131.8,0.521,0.531,2.3],[132.8,0.523,0.533,2.3],[133.8,0.525,0.537,2.3],[134.8,0.525,0.55,2.3],[135.8,0.524,0.559,2.3],[136.8,0.523,0.564,2.3],
+  [137.8,0.522,0.566,2.3],[138.8,0.521,0.567,2.3],[139.8,0.52,0.567,2.3],[140.8,0.521,0.566,2.3],[141.8,0.528,0.567,2.3],[142.8,0.527,0.569,2.3],
+  [143.8,0.521,0.569,2.3],[144.8,0.517,0.569,2.3],[145.8,0.522,0.564,2.3],[146.8,0.522,0.567,2.3],[147.8,0.52,0.575,2.3],[148.8,0.526,0.583,2.3],
+  [149.8,0.539,0.586,2.3],[150.8,0.55,0.586,2.3],[151.8,0.548,0.58,2.3],[152.8,0.547,0.569,2.3],[153.8,0.542,0.56,2.3],[154.8,0.537,0.558,2.3],
+  [155.8,0.533,0.562,2.3],[156.8,0.539,0.569,2.3],[157.8,0.541,0.574,2.3],[158.8,0.535,0.574,2.3],[159.8,0.519,0.575,2.3],[160.8,0.504,0.575,2.3],
+  [161.8,0.502,0.578,2.3],[163.0,0.638,0.551,1.9],[163.5,0.638,0.552,1.9],[164.0,0.638,0.553,1.9],[164.5,0.639,0.555,1.9],[165.0,0.642,0.557,1.9],
+  [165.5,0.646,0.557,1.9],[166.0,0.647,0.556,1.9],[166.5,0.647,0.553,1.9],[167.0,0.642,0.549,1.9],[167.5,0.636,0.545,1.9],[168.0,0.628,0.543,1.9],
+  [168.5,0.622,0.541,1.9],[169.0,0.618,0.541,1.9],[169.5,0.614,0.543,1.9],[170.0,0.614,0.544,1.9],[170.5,0.614,0.545,1.9],[171.0,0.615,0.546,1.9],
+  [171.5,0.619,0.547,1.9],[172.0,0.623,0.547,1.9],[172.5,0.625,0.548,1.9],[173.0,0.627,0.548,1.9],[173.5,0.629,0.548,1.9],[173.8,0.64,0.57,1.9],
+  [175,0.5,0.5,1.0],[181,0.5,0.5,1.0],
+];
+var LAYOUT_SCALE = 2.5;   /* 확대해도 유튜브가 더 선명한 화질을 주도록 영상 칸을 크게 잡아요 */
+var closeup=false;
 var player, ready=false, rate=1, mirror=true;
 var mode='full';          // 'full' 전체 | 'one' 구간 하나 반복 | 'seq' 체크한 구간 차례로
 var cur=-1;               // 지금 구간 번호
@@ -272,6 +321,42 @@ window.onYouTubeIframeAPIReady=function(){
   });
 };
 
+
+/* 클로즈업 계산 */
+function camAt(t){
+  var a=CAM_KF,n=a.length;
+  if(t<=a[0][0])return a[0];
+  if(t>=a[n-1][0])return a[n-1];
+  var lo=0,hi=n-1;
+  while(hi-lo>1){var m=(lo+hi)>>1;if(a[m][0]<=t)lo=m;else hi=m;}
+  var p=a[lo],q=a[hi],u=(t-p[0])/(q[0]-p[0]);
+  return [t,p[1]+(q[1]-p[1])*u,p[2]+(q[2]-p[2])*u,p[3]+(q[3]-p[3])*u];
+}
+function sizeCamera(){
+  var cam=$('camera'),st=$('stage');
+  if(closeup){
+    cam.style.width=(st.clientWidth*LAYOUT_SCALE)+'px';
+    cam.style.height=(st.clientHeight*LAYOUT_SCALE)+'px';
+  }else{
+    cam.style.width='100%';cam.style.height='100%';cam.style.transform='none';
+  }
+}
+function applyCamera(){
+  if(!closeup||!ready)return;
+  var t=player.getCurrentTime()||0,c=camAt(t),z=Math.max(1,c[3]),w=1/z;
+  var x0=Math.min(Math.max(c[1]-w/2,0),1-w),y0=Math.min(Math.max(c[2]-w/2,0),1-w);
+  var W=$('stage').clientWidth,H=$('stage').clientHeight;
+  $('camera').style.transform='translate('+(-x0*W*z)+'px,'+(-y0*H*z)+'px) scale('+(z/LAYOUT_SCALE)+')';
+}
+function setView(on){
+  closeup=on;
+  $('viewNormal').className=on?'':'on';
+  $('viewClose').className='blue'+(on?' on':'');
+  $('badge2').style.display=on?'block':'none';
+  sizeCamera();applyCamera();
+}
+function camLoop(){applyCamera();requestAnimationFrame(camLoop);}
+
 /* 시작 */
 buildList();buildSpeed();setMirror(true);
 $('playBtn').onclick=togglePlay;
@@ -287,8 +372,13 @@ $('bar').addEventListener('change',function(){dragging=false;if(ready&&duration)
 $('repSel').onchange=function(){if(mode==='seq')markActive();};
 if(document.fullscreenEnabled){
   var fb=$('fsBtn');fb.style.display='block';
-  fb.onclick=function(){var el=$('stage');if(document.fullscreenElement){document.exitFullscreen();}else{el.requestFullscreen();}};
+  fb.onclick=function(){var el=$('stagewrap');if(document.fullscreenElement){document.exitFullscreen();}else{el.requestFullscreen();}};
 }
+$('viewNormal').onclick=function(){setView(false);};
+$('viewClose').onclick=function(){setView(true);};
+if(window.ResizeObserver){new ResizeObserver(function(){sizeCamera();applyCamera();}).observe($('stage'));}
+window.addEventListener('resize',function(){sizeCamera();applyCamera();});
+requestAnimationFrame(camLoop);
 setInterval(tick,100);
 var s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=onError;document.head.appendChild(s);
 </script>
