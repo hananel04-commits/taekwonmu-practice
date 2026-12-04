@@ -119,8 +119,6 @@
    ============================================================ */
 var VIDEO_ID = 'cq9nY_cIvEE';
 var SEGMENTS = [
-  {t0:0.0,   t1:11.0,  dance:false, name:'시작 화면',            tag:'동작 아님 · 제목 화면'},
-  {t0:11.0,  t1:36.0,  dance:false, name:'친구들 연습 모습',      tag:'동작 아님 · 연습하는 모습 모음'},
   {t0:36.0,  t1:44.8,  dance:true,  name:'구간 1',  tag:'시작'},
   {t0:44.8,  t1:51.8,  dance:true,  name:'구간 2',  tag:'노래 후렴 앞쪽'},
   {t0:51.8,  t1:58.7,  dance:true,  name:'구간 3',  tag:'노래 후렴 뒤쪽'},
@@ -140,6 +138,7 @@ var SEGMENTS = [
   {t0:163.0, t1:173.5, dance:true,  name:'구간 17', tag:'노래 후렴 뒤쪽 · 마무리'}
 ];
 var SPEEDS = [0.25, 0.5, 0.75, 1];
+var VIDEO_START = SEGMENTS[0].t0;   /* 구간 1 시작 시간부터만 보여 줘요 */
 /* ============================================================ */
 
 /* ============================================================
@@ -264,8 +263,9 @@ function tick(){
   if(!ready)return;
   var t=player.getCurrentTime()||0;
   duration=player.getDuration()||duration;
-  if(!dragging&&duration){$('bar').value=Math.round(t/duration*1000);}
+  if(!dragging&&duration>VIDEO_START){$('bar').value=Math.max(0,Math.round((t-VIDEO_START)/(duration-VIDEO_START)*1000));}
   $('cur').textContent=fmt(t);$('dur').textContent=fmt(duration);
+  if(t<VIDEO_START-0.3&&Date.now()-lastSeek>800){seekTo(VIDEO_START);return;}
   if(mode==='full'||cur<0)return;
   if(Date.now()-lastSeek<500)return;
   var s=SEGMENTS[cur];
@@ -285,7 +285,7 @@ function togglePlay(){
   var st=player.getPlayerState();
   if(st===1||st===3){player.pauseVideo();}
   else{
-    if(mode==='full'&&st===0){seekTo(0);}
+    if(mode==='full'&&st===0){seekTo(VIDEO_START);}
     player.playVideo();
   }
 }
@@ -315,7 +315,7 @@ function onError(e){
 window.onYouTubeIframeAPIReady=function(){
   player=new YT.Player('player',{
     videoId:VIDEO_ID,
-    playerVars:{controls:0,rel:0,playsinline:1,modestbranding:1,fs:0,disablekb:1,iv_load_policy:3,cc_load_policy:0,origin:location.origin},
+    playerVars:{start:Math.floor(VIDEO_START),controls:0,rel:0,playsinline:1,modestbranding:1,fs:0,disablekb:1,iv_load_policy:3,cc_load_policy:0,origin:location.origin},
     events:{onReady:onReady,onStateChange:onStateChange,onError:onError}
   });
 };
@@ -364,14 +364,14 @@ function camLoop(){applyCamera();requestAnimationFrame(camLoop);}
 buildList();buildSpeed();setMirror(true);
 $('playBtn').onclick=togglePlay;
 $('cover').onclick=togglePlay;
-$('restartBtn').onclick=function(){if(!ready)return;mode='full';cur=-1;seekTo(0);player.setPlaybackRate(rate);player.playVideo();markActive();};
+$('restartBtn').onclick=function(){if(!ready)return;mode='full';cur=-1;seekTo(VIDEO_START);player.setPlaybackRate(rate);player.playVideo();markActive();};
 $('mirrorBtn').onclick=function(){setMirror(!mirror);};
 $('seqBtn').onclick=startSeq;
 $('clearBtn').onclick=function(){SEGMENTS.forEach(function(s,i){var c=$('chk'+i);if(c)c.checked=false;});};
 $('allDanceBtn').onclick=function(){SEGMENTS.forEach(function(s,i){var c=$('chk'+i);if(c)c.checked=true;});};
 $('fullBtn').onclick=goFull;
-$('bar').addEventListener('input',function(){dragging=true;if(duration)$('cur').textContent=fmt($('bar').value/1000*duration);});
-$('bar').addEventListener('change',function(){dragging=false;if(ready&&duration){mode='full';cur=-1;seekTo($('bar').value/1000*duration);markActive();}});
+$('bar').addEventListener('input',function(){dragging=true;if(duration)$('cur').textContent=fmt(VIDEO_START+$('bar').value/1000*(duration-VIDEO_START));});
+$('bar').addEventListener('change',function(){dragging=false;if(ready&&duration){mode='full';cur=-1;seekTo(VIDEO_START+$('bar').value/1000*(duration-VIDEO_START));markActive();}});
 $('repSel').onchange=function(){if(mode==='seq')markActive();};
 if(document.fullscreenEnabled){
   var fb=$('fsBtn');fb.style.display='block';
