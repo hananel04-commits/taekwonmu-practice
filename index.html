@@ -238,7 +238,7 @@ function ensurePlaying(n){
   retryTimer=setTimeout(function(){
     var st=player.getPlayerState();
     if(st===1||st===3)return;
-    if(n>=4){$('now').textContent='영상 가운데의 ▶ 버튼을 한 번 눌러 주세요';return;}
+    if(n>=4){$('now').textContent='영상 화면을 한 번 눌러 주세요 (처음 한 번만 누르면 돼요)';return;}
     if(st===-1||st===5||st===2||st===0){player.playVideo();}
     ensurePlaying(n+1);
   },800);
@@ -296,7 +296,6 @@ function setMirror(on){
 
 function onStateChange(e){
   var b=$('playBtn');
-  $('cover').style.pointerEvents=(e.data===-1||e.data===5)?'none':'auto';
   if(e.data===1){b.textContent='⏸ 잠깐 멈춤';b.className='';}
   else{b.textContent='▶ 시작';b.className='on';}
   if(e.data===0&&mode!=='full'&&cur>=0){seekTo(SEGMENTS[cur].t0);player.playVideo();}
