@@ -136,7 +136,7 @@ var player, ready=false, rate=1, mirror=true;
 var mode='full';          // 'full' 전체 | 'one' 구간 하나 반복 | 'seq' 체크한 구간 차례로
 var cur=-1;               // 지금 구간 번호
 var seqList=[], seqPos=0, seqCount=0;
-var lastSeek=0, duration=0, dragging=false;
+var lastSeek=0, duration=0, dragging=false, retryTimer=null;
 
 function $(id){return document.getElementById(id);}
 function fmt(s){s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2);}
@@ -183,8 +183,19 @@ function markActive(){
 function getRep(){return parseInt($('repSel').value,10)||1;}
 
 function seekTo(t){lastSeek=Date.now();player.seekTo(t,true);}
+function ensurePlaying(n){
+  /* 처음 눌렀을 때 영상이 시작되지 않으면 다시 시도해요 */
+  clearTimeout(retryTimer);
+  retryTimer=setTimeout(function(){
+    var st=player.getPlayerState();
+    if(st===1||st===3)return;
+    if(n>=4){$('now').textContent='영상 가운데의 ▶ 버튼을 한 번 눌러 주세요';return;}
+    if(st===-1||st===5||st===2||st===0){player.playVideo();}
+    ensurePlaying(n+1);
+  },800);
+}
 function startSeg(i){
-  cur=i;seekTo(SEGMENTS[i].t0);player.setPlaybackRate(rate);player.playVideo();markActive();
+  cur=i;seekTo(SEGMENTS[i].t0);player.setPlaybackRate(rate);player.playVideo();markActive();ensurePlaying(0);
 }
 function playOne(i){
   if(!ready)return;mode='one';startSeg(i);
@@ -236,6 +247,7 @@ function setMirror(on){
 
 function onStateChange(e){
   var b=$('playBtn');
+  $('cover').style.pointerEvents=(e.data===-1||e.data===5)?'none':'auto';
   if(e.data===1){b.textContent='⏸ 잠깐 멈춤';b.className='';}
   else{b.textContent='▶ 시작';b.className='on';}
   if(e.data===0&&mode!=='full'&&cur>=0){seekTo(SEGMENTS[cur].t0);player.playVideo();}
