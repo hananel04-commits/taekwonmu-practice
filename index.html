@@ -343,6 +343,10 @@ function sizeCamera(){
 }
 function applyCamera(){
   if(!closeup||!ready)return;
+  var ps=player.getPlayerState();
+  if(ps===-1||ps===5){ /* 아직 시작 전이면 전체 화면을 보여 줘서 유튜브 ▶ 버튼을 누를 수 있게 해요 */
+    $('camera').style.transform='scale('+(1/LAYOUT_SCALE)+')';return;
+  }
   var t=player.getCurrentTime()||0,c=camAt(t),z=Math.max(1,c[3]),w=1/z;
   var x0=Math.min(Math.max(c[1]-w/2,0),1-w),y0=Math.min(Math.max(c[2]-w/2,0),1-w);
   var W=$('stage').clientWidth,H=$('stage').clientHeight;
