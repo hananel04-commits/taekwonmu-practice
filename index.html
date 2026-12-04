@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>태권무 연습장 - 천국은 마치</title>
+<style>
+  :root{--bg:#fff8ec;--ink:#2b2b2b;--main:#e8590c;--main2:#fff0e0;--blue:#1c7ed6;--gray:#868e96;--line:#f1d9b8;}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;font-size:18px;line-height:1.4}
+  /* 맨 위에 고정되는 영상 칸 */
+  #top{position:sticky;top:0;z-index:10;background:var(--bg);padding:6px 8px 8px;border-bottom:3px solid var(--line);box-shadow:0 4px 8px rgba(0,0,0,.08)}
+  #wrap{max-width:720px;margin:0 auto}
+  #stage{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden;max-height:42vh;margin:0 auto}
+  #mirrorbox{position:absolute;inset:0}
+  #mirrorbox.mirror{transform:scaleX(-1)}
+  #mirrorbox iframe,#mirrorbox #player{position:absolute;inset:0;width:100%;height:100%;border:0}
+  #stage:fullscreen{max-height:none;aspect-ratio:auto;border-radius:0;width:100vw;height:100vh}
+  #cover{position:absolute;inset:0;z-index:2;background:transparent}
+  #badge{position:absolute;left:8px;top:8px;z-index:3;background:rgba(0,0,0,.65);color:#fff;border-radius:16px;padding:2px 10px;font-size:15px;display:none}
+  #now{margin:6px 2px 0;font-weight:700;font-size:17px;min-height:24px}
+  #bar{width:100%;height:28px;margin:2px 0 0}
+  #time{display:flex;justify-content:space-between;color:var(--gray);font-size:14px}
+  main{max-width:720px;margin:0 auto;padding:10px 10px 90px}
+  h1{font-size:22px;margin:6px 2px}
+  h2{font-size:19px;margin:18px 2px 6px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
+  button{font:inherit;font-weight:700;min-height:56px;border-radius:14px;border:3px solid var(--main);background:#fff;color:var(--main);padding:8px 14px;cursor:pointer;flex:1 1 auto}
+  button:active{transform:scale(.97)}
+  button.on{background:var(--main);color:#fff}
+  button.blue{border-color:var(--blue);color:var(--blue)}
+  button.blue.on{background:var(--blue);color:#fff}
+  .speed button{min-width:22%}
+  .seg{display:flex;align-items:center;gap:8px;background:#fff;border:3px solid var(--line);border-radius:14px;margin:8px 0;padding:6px}
+  .seg.active{border-color:var(--main);background:var(--main2)}
+  .seg.muted{background:#f3f3f3;border-color:#e3e3e3}
+  .seg .go{flex:1;display:flex;flex-direction:column;align-items:flex-start;text-align:left;border:0;background:transparent;color:var(--ink);min-height:60px;padding:6px 8px}
+  .seg .go b{font-size:20px}
+  .seg .go span{font-size:15px;color:#555;font-weight:500}
+  .seg .go small{font-size:13px;color:var(--gray);font-weight:500}
+  .chk{width:44px;height:44px;flex:0 0 44px;accent-color:var(--main);margin:0 6px}
+  label.sel{display:flex;align-items:center;gap:8px;font-weight:700}
+  select{font:inherit;font-weight:700;min-height:48px;border-radius:12px;border:3px solid var(--line);padding:0 10px;background:#fff}
+  .help{background:#fff;border:2px dashed var(--line);border-radius:12px;padding:8px 12px;font-size:16px}
+  .help li{margin:4px 0}
+  .foot{color:var(--gray);font-size:14px;margin-top:20px}
+  a{color:var(--blue)}
+  #err{display:none;background:#ffe3e3;border:2px solid #fa5252;border-radius:12px;padding:10px;margin:8px 0}
+</style>
+</head>
+<body>
+<div id="top"><div id="wrap">
+  <div id="stage">
+    <div id="mirrorbox"><div id="player"></div></div>
+    <div id="cover" title="누르면 멈추고 다시 누르면 시작해요"></div>
+    <div id="badge">거울 모드 켜짐</div>
+  </div>
+  <div id="now">영상을 불러오고 있어요…</div>
+  <input id="bar" type="range" min="0" max="1000" value="0" aria-label="영상 위치">
+  <div id="time"><span id="cur">0:00</span><span id="dur">0:00</span></div>
+</div></div>
+
+<main>
+  <h1>🥋 태권무 연습장 <small style="font-size:15px;color:#868e96">천국은 마치</small></h1>
+  <div id="err"></div>
+
+  <div class="row">
+    <button id="playBtn" class="on">▶ 시작</button>
+    <button id="restartBtn">⏮ 처음부터</button>
+    <button id="mirrorBtn" class="blue">🪞 거울 모드 끄기</button>
+  </div>
+
+  <h2>🐢 속도 고르기</h2>
+  <div class="row speed" id="speedRow"></div>
+
+  <h2>📌 구간 골라서 연습하기</h2>
+  <ul class="help">
+    <li>구간 이름을 <b>누르면</b> 그 구간만 계속 반복해요.</li>
+    <li>여러 구간을 <b>✔ 체크</b>하고 아래 <b>「체크한 구간 이어서 하기」</b>를 누르면 차례대로 연습해요.</li>
+    <li>거울 모드를 켜면 선생님 동작을 따라 하기 쉬워요.</li>
+  </ul>
+
+  <div id="list"></div>
+
+  <h2>✅ 체크한 구간 이어서 하기</h2>
+  <div class="row" style="align-items:center">
+    <label class="sel">구간마다 <select id="repSel"><option value="1">1번</option><option value="2" selected>2번</option><option value="3">3번</option><option value="5">5번</option></select> 하고 다음으로</label>
+  </div>
+  <div class="row">
+    <button id="seqBtn" class="on">▶ 체크한 구간 이어서 하기</button>
+    <button id="clearBtn">체크 모두 지우기</button>
+  </div>
+  <div class="row">
+    <button id="allDanceBtn">모든 동작 구간 체크</button>
+    <button id="fullBtn">구간 반복 끄고 처음부터 끝까지 보기</button>
+  </div>
+  <div class="row"><button id="fsBtn" class="blue" style="display:none">⛶ 크게 보기</button></div>
+
+  <p class="foot">영상 출처: Holy-Light 성광교회 유튜브 「성탄축하의 밤 | 유초등부 태권무 “천국은 마치”」. 이 페이지는 영상을 다시 올리지 않고 유튜브 영상을 그대로 불러와 보여 줘요.
+  <a href="https://www.youtube.com/watch?v=cq9nY_cIvEE" target="_blank" rel="noopener">유튜브에서 직접 보기</a><br>
+  구간은 노래 흐름에 맞춰 나눴어요. 영상 앞에 광고가 나오면 광고가 끝날 때까지 기다려 주세요.</p>
+</main>
+
+<script>
+/* ============================================================
+   구간 목록 (여기만 고치면 돼요)
+   t0 = 시작 초, t1 = 끝 초, dance=false 이면 동작이 아닌 부분
+   name = 이름, tag = 작은 설명
+   ============================================================ */
+var VIDEO_ID = 'cq9nY_cIvEE';
+var SEGMENTS = [
+  {t0:0.0,   t1:11.0,  dance:false, name:'시작 화면',            tag:'동작 아님 · 제목 화면'},
+  {t0:11.0,  t1:36.0,  dance:false, name:'친구들 연습 모습',      tag:'동작 아님 · 연습하는 모습 모음'},
+  {t0:36.0,  t1:44.8,  dance:true,  name:'구간 1',  tag:'시작'},
+  {t0:44.8,  t1:51.8,  dance:true,  name:'구간 2',  tag:'노래 후렴 앞쪽'},
+  {t0:51.8,  t1:58.7,  dance:true,  name:'구간 3',  tag:'노래 후렴 뒤쪽'},
+  {t0:58.7,  t1:65.7,  dance:true,  name:'구간 4',  tag:'노래 후렴 앞쪽'},
+  {t0:65.7,  t1:72.6,  dance:true,  name:'구간 5',  tag:'노래 후렴 뒤쪽'},
+  {t0:72.6,  t1:83.1,  dance:true,  name:'구간 6',  tag:'노래 중간 앞쪽'},
+  {t0:83.1,  t1:93.6,  dance:true,  name:'구간 7',  tag:'노래 중간 뒤쪽 (가까이서 찍은 장면)'},
+  {t0:93.6,  t1:100.6, dance:true,  name:'구간 8',  tag:'노래 후렴 앞쪽'},
+  {t0:100.6, t1:107.5, dance:true,  name:'구간 9',  tag:'노래 후렴 뒤쪽'},
+  {t0:107.5, t1:114.5, dance:true,  name:'구간 10', tag:'노래 후렴 앞쪽'},
+  {t0:114.5, t1:121.4, dance:true,  name:'구간 11', tag:'노래 후렴 뒤쪽'},
+  {t0:121.4, t1:131.8, dance:true,  name:'구간 12', tag:'노래 중간 앞쪽'},
+  {t0:131.8, t1:142.1, dance:true,  name:'구간 13', tag:'노래 중간 뒤쪽'},
+  {t0:142.1, t1:149.1, dance:true,  name:'구간 14', tag:'노래 후렴 앞쪽'},
+  {t0:149.1, t1:156.0, dance:true,  name:'구간 15', tag:'노래 후렴 뒤쪽'},
+  {t0:156.0, t1:163.0, dance:true,  name:'구간 16', tag:'노래 후렴 앞쪽'},
+  {t0:163.0, t1:173.5, dance:true,  name:'구간 17', tag:'노래 후렴 뒤쪽 · 마무리'}
+];
+var SPEEDS = [0.25, 0.5, 0.75, 1];
+/* ============================================================ */
+
+var player, ready=false, rate=1, mirror=true;
+var mode='full';          // 'full' 전체 | 'one' 구간 하나 반복 | 'seq' 체크한 구간 차례로
+var cur=-1;               // 지금 구간 번호
+var seqList=[], seqPos=0, seqCount=0;
+var lastSeek=0, duration=0, dragging=false;
+
+function $(id){return document.getElementById(id);}
+function fmt(s){s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2);}
+function fmt1(s){return fmt(Math.floor(s));}
+
+/* 목록 그리기 */
+function buildList(){
+  var box=$('list');box.innerHTML='';
+  SEGMENTS.forEach(function(s,i){
+    var d=document.createElement('div');d.className='seg'+(s.dance?'':' muted');d.id='seg'+i;
+    var h='';
+    if(s.dance) h+='<input type="checkbox" class="chk" id="chk'+i+'" aria-label="'+s.name+' 체크">';
+    h+='<button class="go" data-i="'+i+'"><b>'+s.name+'</b><span>'+fmt1(s.t0)+' ~ '+fmt1(s.t1)+' ('+Math.round(s.t1-s.t0)+'초)</span><small>'+s.tag+'</small></button>';
+    d.innerHTML=h;box.appendChild(d);
+  });
+  box.addEventListener('click',function(e){
+    var b=e.target.closest('button.go');if(!b)return;
+    playOne(parseInt(b.getAttribute('data-i'),10));
+  });
+}
+function buildSpeed(){
+  var r=$('speedRow');
+  SPEEDS.forEach(function(v){
+    var b=document.createElement('button');b.textContent=(v===1?'보통 (1배)':v+'배');b.setAttribute('data-v',v);
+    b.addEventListener('click',function(){setRate(v);});r.appendChild(b);
+  });
+  markSpeed();
+}
+function markSpeed(){
+  [].forEach.call($('speedRow').children,function(b){b.className=(parseFloat(b.getAttribute('data-v'))===rate)?'on':'';});
+}
+function setRate(v){
+  rate=v;markSpeed();
+  if(ready){player.setPlaybackRate(v);}
+}
+function markActive(){
+  SEGMENTS.forEach(function(s,i){var e=$('seg'+i);if(e)e.classList.toggle('active',i===cur&&mode!=='full');});
+  var n=$('now');
+  if(!ready){return;}
+  if(mode==='full'){n.textContent='처음부터 끝까지 보고 있어요';}
+  else if(mode==='one'){n.textContent='🔁 '+SEGMENTS[cur].name+' 반복 중 ('+fmt1(SEGMENTS[cur].t0)+'~'+fmt1(SEGMENTS[cur].t1)+')';}
+  else{n.textContent='🔁 이어서 하기: '+SEGMENTS[cur].name+' ('+(seqPos+1)+'/'+seqList.length+'번째 · '+(seqCount+1)+'/'+getRep()+'번)';}
+}
+function getRep(){return parseInt($('repSel').value,10)||1;}
+
+function seekTo(t){lastSeek=Date.now();player.seekTo(t,true);}
+function startSeg(i){
+  cur=i;seekTo(SEGMENTS[i].t0);player.setPlaybackRate(rate);player.playVideo();markActive();
+}
+function playOne(i){
+  if(!ready)return;mode='one';startSeg(i);
+}
+function startSeq(){
+  if(!ready)return;
+  seqList=[];SEGMENTS.forEach(function(s,i){var c=$('chk'+i);if(c&&c.checked)seqList.push(i);});
+  if(!seqList.length){alert('먼저 연습할 구간을 ✔ 체크해 주세요.');return;}
+  mode='seq';seqPos=0;seqCount=0;startSeg(seqList[0]);
+}
+function goFull(){
+  if(!ready)return;mode='full';cur=-1;markActive();
+}
+
+/* 0.1초마다 구간 끝 확인 */
+function tick(){
+  if(!ready)return;
+  var t=player.getCurrentTime()||0;
+  duration=player.getDuration()||duration;
+  if(!dragging&&duration){$('bar').value=Math.round(t/duration*1000);}
+  $('cur').textContent=fmt(t);$('dur').textContent=fmt(duration);
+  if(mode==='full'||cur<0)return;
+  if(Date.now()-lastSeek<500)return;
+  var s=SEGMENTS[cur];
+  if(t>=s.t1-0.06||t<s.t0-1.0){
+    if(mode==='one'){seekTo(s.t0);}
+    else{
+      seqCount++;
+      if(seqCount>=getRep()){seqCount=0;seqPos=(seqPos+1)%seqList.length;cur=seqList[seqPos];}
+      seekTo(SEGMENTS[cur].t0);markActive();
+    }
+    var st=player.getPlayerState();if(st!==1)player.playVideo();
+  }
+}
+
+function togglePlay(){
+  if(!ready)return;
+  var st=player.getPlayerState();
+  if(st===1||st===3){player.pauseVideo();}
+  else{
+    if(mode==='full'&&st===0){seekTo(0);}
+    player.playVideo();
+  }
+}
+function setMirror(on){
+  mirror=on;$('mirrorbox').classList.toggle('mirror',on);$('badge').style.display=on?'block':'none';
+  var b=$('mirrorBtn');b.textContent=on?'🪞 거울 모드 끄기':'🪞 거울 모드 켜기';b.classList.toggle('on',on);
+}
+
+function onStateChange(e){
+  var b=$('playBtn');
+  if(e.data===1){b.textContent='⏸ 잠깐 멈춤';b.className='';}
+  else{b.textContent='▶ 시작';b.className='on';}
+  if(e.data===0&&mode!=='full'&&cur>=0){seekTo(SEGMENTS[cur].t0);player.playVideo();}
+}
+function onReady(){
+  ready=true;player.setPlaybackRate(rate);
+  var ok=player.getAvailablePlaybackRates?player.getAvailablePlaybackRates():[];
+  if(ok.length){[].forEach.call($('speedRow').children,function(b){
+    var v=parseFloat(b.getAttribute('data-v'));if(ok.indexOf(v)<0)b.style.display='none';});}
+  duration=player.getDuration();$('now').textContent='구간을 누르거나 ▶ 시작을 눌러 보세요';
+  markActive();
+}
+function onError(e){
+  var m=$('err');m.style.display='block';
+  m.innerHTML='영상을 불러오지 못했어요. 인터넷을 확인하고 다시 열어 보세요.<br><a href="https://www.youtube.com/watch?v='+VIDEO_ID+'" target="_blank" rel="noopener">유튜브에서 직접 보기</a>';
+}
+window.onYouTubeIframeAPIReady=function(){
+  player=new YT.Player('player',{
+    videoId:VIDEO_ID,
+    playerVars:{controls:0,rel:0,playsinline:1,modestbranding:1,fs:0,disablekb:1,iv_load_policy:3,cc_load_policy:0,origin:location.origin},
+    events:{onReady:onReady,onStateChange:onStateChange,onError:onError}
+  });
+};
+
+/* 시작 */
+buildList();buildSpeed();setMirror(true);
+$('playBtn').onclick=togglePlay;
+$('cover').onclick=togglePlay;
+$('restartBtn').onclick=function(){if(!ready)return;mode='full';cur=-1;seekTo(0);player.setPlaybackRate(rate);player.playVideo();markActive();};
+$('mirrorBtn').onclick=function(){setMirror(!mirror);};
+$('seqBtn').onclick=startSeq;
+$('clearBtn').onclick=function(){SEGMENTS.forEach(function(s,i){var c=$('chk'+i);if(c)c.checked=false;});};
+$('allDanceBtn').onclick=function(){SEGMENTS.forEach(function(s,i){var c=$('chk'+i);if(c)c.checked=true;});};
+$('fullBtn').onclick=goFull;
+$('bar').addEventListener('input',function(){dragging=true;if(duration)$('cur').textContent=fmt($('bar').value/1000*duration);});
+$('bar').addEventListener('change',function(){dragging=false;if(ready&&duration){mode='full';cur=-1;seekTo($('bar').value/1000*duration);markActive();}});
+$('repSel').onchange=function(){if(mode==='seq')markActive();};
+if(document.fullscreenEnabled){
+  var fb=$('fsBtn');fb.style.display='block';
+  fb.onclick=function(){var el=$('stage');if(document.fullscreenElement){document.exitFullscreen();}else{el.requestFullscreen();}};
+}
+setInterval(tick,100);
+var s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=onError;document.head.appendChild(s);
+</script>
+</body>
+</html>
